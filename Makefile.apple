@@ -1,0 +1,37 @@
+# LSPServerKit on macOS, the familiar way (gnustep-release-actions' macos.yml
+# runs the same). The Xcode project is .tools/genxcodeproj.py's.
+#
+#   make -f Makefile.apple                        LSPServerKit.xcframework
+#                                                 (macOS, universal)
+#   make -f Makefile.apple check                  the tests (LSPServerKitTests)
+#   make -f Makefile.apple install DESTDIR=<dir>  the xcframework
+#
+# GNUstep: GNUmakefile.
+
+BUILD = build
+DERIVED = $(BUILD)/DerivedData
+PRODUCTS = $(DERIVED)/Build/Products
+# Where a failed test's result bundle is kept (CI uploads it from there).
+RESULTS ?= $(or $(RUNNER_TEMP),$(BUILD))
+XCODEBUILD = xcodebuild -project LSPServerKit.xcodeproj -derivedDataPath $(DERIVED)
+
+.PHONY: all check install clean
+
+all:
+	$(XCODEBUILD) -scheme LSPServerKit -configuration Release -destination "generic/platform=macOS" build
+	rm -rf $(BUILD)/LSPServerKit.xcframework
+	xcodebuild -create-xcframework -framework $(PRODUCTS)/Release/LSPServerKit.framework \
+	  -output $(BUILD)/LSPServerKit.xcframework
+
+check:
+	rm -rf $(RESULTS)/LSPServerKitTests.xcresult
+	$(XCODEBUILD) -scheme LSPServerKit -configuration Debug -destination 'platform=macOS' \
+	  -resultBundlePath $(RESULTS)/LSPServerKitTests.xcresult test
+
+install: all
+	mkdir -p $(DESTDIR)
+	rm -rf $(DESTDIR)/LSPServerKit.xcframework
+	cp -R $(BUILD)/LSPServerKit.xcframework $(DESTDIR)/
+
+clean:
+	rm -rf $(BUILD)
